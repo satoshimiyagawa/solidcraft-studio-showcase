@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "studio-showcase",
+  "name": "Studio Showcase",
+  "kind": "plugin",
+  "version": "0.2.2",
+  "licence": "MIT",
+  "min_app_version": "0.55.0",
+  "summary": "Create HD model showcases with looping motion, studio lighting and adaptive GIF export.",
+  "description": "README.md",
+  "category": "productivity",
+  "tags": [
+    "rendering",
+    "animation",
+    "turntable",
+    "gif",
+    "lighting",
+    "showcase"
+  ],
+  "permissions": [
+    "commands:file",
+    "files:read",
+    "files:write",
+    "clock"
+  ],
+  "files": [
+    {
+      "asset": "studio-showcase-0.2.2.zip",
+      "role": "package"
+    }
+  ]
+}
