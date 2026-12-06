@@ -1,0 +1,800 @@
+{
+  "id": "studio-showcase",
+  "name": "Studio Showcase",
+  "version": "0.2.2",
+  "min_host_version": "0.55.0",
+  "description": "HD model showcase with six looping motions, independent light colors, render-only stages, and up to 48-frame adaptive GIF output.",
+  "capabilities": [
+    "commands@0.2",
+    "host@0.1"
+  ],
+  "runtime": {
+    "module": "studio-showcase.wasm",
+    "commands": [
+      "render.camera.get",
+      "render.camera.fit",
+      "render.camera.set",
+      "render.scene",
+      "render.preflight",
+      "render.start",
+      "render.status",
+      "render.cancel",
+      "render.export"
+    ],
+    "permissions": {
+      "command_groups": [
+        "file"
+      ],
+      "files": [
+        {
+          "name": "exports",
+          "read": true,
+          "write": true
+        }
+      ],
+      "clock": true
+    },
+    "entries": [
+      {
+        "name": "render-showcase",
+        "effect": "edit",
+        "job": true,
+        "model_group": true,
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false,
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "folder"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "title": "Mode",
+              "default": "animation",
+              "oneOf": [
+                {
+                  "const": "animation",
+                  "title": "Animation (PNG + optional GIF)"
+                },
+                {
+                  "const": "still",
+                  "title": "Still image (PNG)"
+                },
+                {
+                  "const": "resume",
+                  "title": "Resume paused run"
+                },
+                {
+                  "const": "rebuild",
+                  "title": "Rebuild GIF from PNGs"
+                }
+              ]
+            },
+            "folder": {
+              "type": "string",
+              "title": "Run folder name",
+              "description": "Folder name from status.json or an existing run; no absolute path. Resume requires the same unchanged model.",
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "mode",
+                    "eq": "resume"
+                  },
+                  {
+                    "field": "mode",
+                    "eq": "rebuild"
+                  }
+                ]
+              }
+            },
+            "performance": {
+              "type": "string",
+              "title": "Motion",
+              "oneOf": [
+                {
+                  "const": "hero_spin",
+                  "title": "Hero Spin / 360 turntable"
+                },
+                {
+                  "const": "dramatic_reveal",
+                  "title": "Dramatic Reveal / light fades in and out"
+                },
+                {
+                  "const": "zoom_spin",
+                  "title": "Zoom Spin / camera moves in and out"
+                },
+                {
+                  "const": "catalog_turn",
+                  "title": "Catalog Turn / white studio"
+                },
+                {
+                  "const": "tilt_spin",
+                  "title": "Tilt Spin / rise and return"
+                },
+                {
+                  "const": "swing_view",
+                  "title": "Swing View / +/-45 deg"
+                }
+              ],
+              "default": "hero_spin",
+              "description": "Looping camera motion. Select lighting color separately. Catalog uses white background.",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "animation"
+              }
+            },
+            "lighting_color": {
+              "type": "string",
+              "title": "Light color",
+              "oneOf": [
+                {
+                  "const": "neutral",
+                  "title": "Neutral / original rig"
+                },
+                {
+                  "const": "warm",
+                  "title": "Warm / amber"
+                },
+                {
+                  "const": "cool",
+                  "title": "Cool / blue"
+                },
+                {
+                  "const": "neon_pulse",
+                  "title": "Neon Pulse / cyan and magenta"
+                },
+                {
+                  "const": "warm_cool",
+                  "title": "Warm Cool Sweep / amber and blue"
+                },
+                {
+                  "const": "red_blue",
+                  "title": "Red & Blue"
+                },
+                {
+                  "const": "purple_gold",
+                  "title": "Purple & Gold"
+                }
+              ],
+              "default": "neutral",
+              "description": "Independent light color for CPU animation. Neutral keeps the original rig. Pulse and Sweep cycle over the loop.",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "animation"
+              }
+            },
+            "stage": {
+              "type": "string",
+              "title": "Display stage",
+              "oneOf": [
+                {
+                  "const": "none",
+                  "title": "None"
+                },
+                {
+                  "const": "floor",
+                  "title": "Floor"
+                },
+                {
+                  "const": "pedestal",
+                  "title": "Square pedestal + floor"
+                },
+                {
+                  "const": "slim_pedestal",
+                  "title": "Slim pedestal + floor"
+                },
+                {
+                  "const": "tall_pedestal",
+                  "title": "Tall pedestal + floor"
+                },
+                {
+                  "const": "round_steps",
+                  "title": "Stepped round-style + floor (experimental)"
+                }
+              ],
+              "default": "pedestal",
+              "description": "Render-only surfaces; no CAD changes. Round-style is a stepped approximation, not a true cylinder.",
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "mode",
+                    "eq": "animation"
+                  },
+                  {
+                    "field": "mode",
+                    "eq": "still"
+                  }
+                ]
+              }
+            },
+            "frames": {
+              "type": "integer",
+              "title": "Frames",
+              "minimum": 4,
+              "maximum": 48,
+              "default": 24,
+              "description": "Long sequences may pause safely; resume continues from the next frame.",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "animation"
+              }
+            },
+            "fps": {
+              "type": "integer",
+              "title": "Playback FPS",
+              "minimum": 1,
+              "maximum": 24,
+              "default": 8,
+              "description": "Loop duration = frames / FPS.",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "animation"
+              }
+            },
+            "output": {
+              "type": "string",
+              "title": "Output",
+              "oneOf": [
+                {
+                  "const": "png_gif",
+                  "title": "HD PNG + GIF"
+                },
+                {
+                  "const": "png",
+                  "title": "HD PNG only"
+                }
+              ],
+              "default": "png_gif",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "animation"
+              }
+            },
+            "advanced": {
+              "type": "boolean",
+              "title": "Advanced settings",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "mode",
+                    "eq": "animation"
+                  },
+                  {
+                    "field": "mode",
+                    "eq": "still"
+                  }
+                ]
+              }
+            },
+            "lighting": {
+              "type": "string",
+              "title": "Lighting / renderer",
+              "oneOf": [
+                {
+                  "const": "three_point",
+                  "title": "Three Point / recommended"
+                },
+                {
+                  "const": "spot",
+                  "title": "Spotlight / fast"
+                },
+                {
+                  "const": "softbox",
+                  "title": "Softbox / soft shadows"
+                },
+                {
+                  "const": "gpu_path",
+                  "title": "GPU Path Tracing / Studio",
+                  "x-solidcraft-when": {
+                    "field": "mode",
+                    "eq": "still"
+                  }
+                }
+              ],
+              "default": "three_point",
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "mode",
+                    "eq": "still"
+                  },
+                  {
+                    "all": [
+                      {
+                        "field": "mode",
+                        "eq": "animation"
+                      },
+                      {
+                        "field": "advanced",
+                        "eq": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "animation_quality": {
+              "type": "string",
+              "title": "GIF maximum size",
+              "oneOf": [
+                {
+                  "const": "compact",
+                  "title": "Compact / 480 px"
+                },
+                {
+                  "const": "standard",
+                  "title": "Standard / 640 px"
+                },
+                {
+                  "const": "high",
+                  "title": "High / 960 px"
+                },
+                {
+                  "const": "maximum",
+                  "title": "Maximum / 1280 px"
+                }
+              ],
+              "default": "high",
+              "description": "GIF must fit 1 MiB. Reduces output dimensions if necessary; retains every frame. HD PNGs unchanged.",
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "mode",
+                    "eq": "rebuild"
+                  },
+                  {
+                    "all": [
+                      {
+                        "all": [
+                          {
+                            "field": "mode",
+                            "eq": "animation"
+                          },
+                          {
+                            "field": "output",
+                            "eq": "png_gif"
+                          }
+                        ]
+                      },
+                      {
+                        "field": "advanced",
+                        "eq": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "gif_priority": {
+              "type": "string",
+              "title": "GIF priority",
+              "oneOf": [
+                {
+                  "const": "balanced",
+                  "title": "Balanced / 256 or 128 colors"
+                },
+                {
+                  "const": "resolution",
+                  "title": "Resolution / down to 32 colors"
+                },
+                {
+                  "const": "color",
+                  "title": "Color / 256-color table"
+                },
+                {
+                  "const": "compact",
+                  "title": "Compact / up to 480 px"
+                }
+              ],
+              "default": "balanced",
+              "description": "Balanced and Resolution may use bounded temporal color holds after exact compression exceeds 1 MiB (4 or 8 RGB levels versus the quantized frame); Color never uses temporal approximation. All playback frames are retained.",
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "mode",
+                    "eq": "rebuild"
+                  },
+                  {
+                    "all": [
+                      {
+                        "all": [
+                          {
+                            "field": "mode",
+                            "eq": "animation"
+                          },
+                          {
+                            "field": "output",
+                            "eq": "png_gif"
+                          }
+                        ]
+                      },
+                      {
+                        "field": "advanced",
+                        "eq": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "rebuild_fps": {
+              "type": "integer",
+              "title": "Playback FPS (0 = original)",
+              "minimum": 0,
+              "maximum": 24,
+              "default": 0,
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "rebuild"
+              }
+            },
+            "background": {
+              "type": "string",
+              "title": "Background",
+              "oneOf": [
+                {
+                  "const": "dark",
+                  "title": "Dark studio"
+                },
+                {
+                  "const": "white",
+                  "title": "White studio"
+                },
+                {
+                  "const": "blue",
+                  "title": "Midnight blue"
+                }
+              ],
+              "default": "dark",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "field": "mode",
+                        "eq": "animation"
+                      },
+                      {
+                        "field": "mode",
+                        "eq": "still"
+                      }
+                    ]
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "cpu_profile": {
+              "type": "string",
+              "title": "CPU resource profile",
+              "oneOf": [
+                {
+                  "const": "auto",
+                  "title": "Auto / recommended"
+                },
+                {
+                  "const": "compact",
+                  "title": "Compact / 262k triangles"
+                },
+                {
+                  "const": "studio",
+                  "title": "Studio / 2M triangles"
+                },
+                {
+                  "const": "workstation",
+                  "title": "Workstation / 8M triangles"
+                }
+              ],
+              "default": "auto",
+              "description": "Per-render profile; Auto chooses by estimated triangles/bodies. Native RAM and work limits still apply. No global preference changes.",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "all": [
+                      {
+                        "any": [
+                          {
+                            "field": "mode",
+                            "eq": "animation"
+                          },
+                          {
+                            "field": "mode",
+                            "eq": "still"
+                          }
+                        ]
+                      },
+                      {
+                        "field": "advanced",
+                        "eq": true
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "field": "lighting",
+                      "eq": "gpu_path"
+                    }
+                  }
+                ]
+              }
+            },
+            "pitch_deg": {
+              "type": "number",
+              "title": "Camera elevation (°)",
+              "minimum": 5,
+              "maximum": 75,
+              "default": 20,
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "field": "mode",
+                        "eq": "animation"
+                      },
+                      {
+                        "field": "mode",
+                        "eq": "still"
+                      }
+                    ]
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "zoom_percent": {
+              "type": "number",
+              "title": "Zoom (%)",
+              "minimum": 50,
+              "maximum": 100,
+              "default": 100,
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "mode",
+                    "eq": "animation"
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "still_zoom_percent": {
+              "type": "number",
+              "title": "Zoom (%)",
+              "minimum": 50,
+              "maximum": 150,
+              "default": 100,
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "mode",
+                    "eq": "still"
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "oneOf": [
+                {
+                  "const": "clockwise",
+                  "title": "Positive rotation"
+                },
+                {
+                  "const": "counterclockwise",
+                  "title": "Negative rotation"
+                }
+              ],
+              "default": "clockwise",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "mode",
+                    "eq": "animation"
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "light_ev": {
+              "type": "number",
+              "title": "Light intensity (EV)",
+              "minimum": -2,
+              "maximum": 2,
+              "default": 0,
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "field": "mode",
+                        "eq": "animation"
+                      },
+                      {
+                        "field": "mode",
+                        "eq": "still"
+                      }
+                    ]
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "quality": {
+              "type": "string",
+              "title": "Still quality",
+              "oneOf": [
+                {
+                  "const": "draft",
+                  "title": "Preview / GPU 32 spp or CPU 1 sample"
+                },
+                {
+                  "const": "standard",
+                  "title": "Standard / GPU 128 spp or CPU 4 samples"
+                }
+              ],
+              "default": "draft",
+              "description": "HD 1280x720. GPU Standard may reach the SDK polling limit.",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "mode",
+                    "eq": "still"
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "rotation": {
+              "type": "string",
+              "title": "Studio rotation",
+              "oneOf": [
+                {
+                  "const": "turntable",
+                  "title": "Turntable (fixed studio)"
+                },
+                {
+                  "const": "orbit",
+                  "title": "Camera orbit (fixed model)"
+                }
+              ],
+              "default": "turntable",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "mode",
+                    "eq": "still"
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "studio_style": {
+              "type": "string",
+              "title": "GPU studio style",
+              "oneOf": [
+                {
+                  "const": "three_point",
+                  "title": "Three Point Studio"
+                },
+                {
+                  "const": "softbox",
+                  "title": "Softbox Studio"
+                },
+                {
+                  "const": "dark_product",
+                  "title": "Dark Product"
+                },
+                {
+                  "const": "white_catalog",
+                  "title": "White Catalog"
+                }
+              ],
+              "default": "three_point",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "mode",
+                    "eq": "still"
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  },
+                  {
+                    "field": "lighting",
+                    "eq": "gpu_path"
+                  }
+                ]
+              }
+            },
+            "exposure_ev": {
+              "type": "number",
+              "title": "GPU exposure (EV)",
+              "minimum": -2,
+              "maximum": 2,
+              "default": 0,
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "mode",
+                    "eq": "still"
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  },
+                  {
+                    "field": "lighting",
+                    "eq": "gpu_path"
+                  }
+                ]
+              }
+            },
+            "prefix": {
+              "type": "string",
+              "title": "Run folder prefix",
+              "default": "showcase",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "field": "mode",
+                        "eq": "animation"
+                      },
+                      {
+                        "field": "mode",
+                        "eq": "still"
+                      }
+                    ]
+                  },
+                  {
+                    "field": "advanced",
+                    "eq": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "limits": {
+      "fuel": 5000000000000,
+      "memory_mib": 128,
+      "deadline_ms": 5000,
+      "host_calls": 256
+    }
+  }
+}
