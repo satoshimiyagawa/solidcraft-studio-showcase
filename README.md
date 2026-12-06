@@ -1,10 +1,20 @@
 # Studio Showcase
 
-Create short, looping product presentations directly inside SolidCraft.
+Give your model a spin! Turn your CAD creations into little rotating showcases, right inside SolidCraft. Pick a motion, choose your lighting, and hit Run.
+
+![Studio Showcase promotional illustration](docs/cover.png)
+
+*Promotional illustration; the depicted UI is illustrative. See the actual output and UI below.*
+
+![Actual looping GIF output](docs/showcase.gif)
+
+![Actual SolidCraft screenshot](docs/screenshot.webp)
+
+*Actual desktop capture; host labels may reflect the host language.*
 
 [日本語](README.ja.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.2.2 – release candidate.** Developed against SolidCraft desktop 0.55.0; newer host versions are not yet qualified. This is an independent community plugin, not an official SolidCraft product.
+**Version 0.3.0.** Developed against SolidCraft desktop 0.55.0; newer host versions are not yet qualified. This is an independent community plugin, not an official SolidCraft product.
 
 ## Features
 
@@ -18,7 +28,7 @@ Create short, looping product presentations directly inside SolidCraft.
 
 ## Install
 
-In SolidCraft desktop, open Preferences → Plugins → Install plugin… and select the checked release asset `studio-showcase-0.2.2.zip`. Review the requested permissions, including read/write access to a user-selected output folder and the per-package execution budget. Use a dedicated empty output folder. No external renderer or encoder and no change to global plugin settings are required. The plugin has no network permission. The build script downloads SDK files and Rust dependencies during development, not when running the installed plugin.
+In SolidCraft desktop, open Preferences → Plugins → Install plugin… and select the checked release asset `studio-showcase-0.3.0.zip`. Review the requested permissions, including read/write access to a user-selected output folder and the per-package execution budget. Use a dedicated empty output folder. No external renderer or encoder and no change to global plugin settings are required. The plugin has no network permission. The build script downloads SDK files and Rust dependencies during development, not when running the installed plugin.
 
 ## Quick start
 
@@ -31,7 +41,7 @@ Open a model and select the single Studio Showcase entry (`render-showcase`). Ch
 | Resume paused run | Continue using the run folder name and the same unchanged model |
 | Rebuild GIF | Encode from all existing PNG frames; FPS 0 preserves original speed; explicit overrides use 1–24 FPS |
 
-All modes use the same native Run button. Resume/rebuild still require the existing run folder name. The old three standalone command IDs are no longer exposed; scripts must use `render-showcase` with `mode` (`animation`, `still`, `resume`, `rebuild`). For rebuild use `rebuild_fps`; for still advanced zoom use `still_zoom_percent`. Earlier checkpoints remain supported.
+All modes use the same native Run button. Resume/rebuild still require the existing run folder name. The old three standalone command IDs are no longer exposed; scripts must use `render-showcase` with `mode` (`animation`, `still`, `resume`, `rebuild`). For rebuild use `rebuild_fps`; for still advanced zoom use `still_zoom_percent`. Earlier checkpoints, including v0.2.2, remain supported.
 
 Output is stored under the approved exports folder in a timestamped run folder. `frame_0000.png` etc. are masters; `showcase.gif` is the animation. `status.json`, `checkpoint.json`, `request.json` and `render_log.json` describe the run. A rebuild writes `reencoded.gif` and `animation_log.json` (repeated rebuilds can replace these two files), leaving the original PNGs and GIF intact.
 
@@ -39,10 +49,10 @@ Output is stored under the approved exports folder in a timestamped run folder. 
 
 - GIF is capped at 1 MiB by SDK file I/O. Maximum size is an upper bound, not a guarantee. A 48-frame colorful or zooming scene may shrink considerably. Each source PNG must also fit the 1 MiB SDK read limit for GIF conversion. PNG export itself can exceed that limit.
 - GIF uses indexed colors. Balanced/Resolution may additionally hold nearby colors across frames (up to 4/8 RGB levels relative to the quantized frame); this may introduce banding or sticking. Color avoids temporal approximation, but still uses indexed color and may downscale.
-- Long or complex jobs may need manual resume. If GIF fails after all PNGs are saved, choose Rebuild GIF with a lower maximum edge. Forced cancellation may leave output files without the latest checkpoint. Always keep completed PNGs.
+- Long or complex jobs may need manual resume. If GIF fails after all PNGs are saved, choose Rebuild GIF with a lower maximum edge. Forced cancellation can leave PNG files ahead of the saved checkpoint. Resume re-renders unrecorded frames into a free filename, using `frame_####_recovered_N.png` if the usual filename exists. Rebuild GIF follows the filenames recorded in the checkpoint. If the first batch was interrupted before any checkpoint was saved, start a new run and keep the previous PNGs.
 - The renderer's scene/available-memory admission remains authoritative; Auto selects a resource profile but does not guarantee large-model completion.
 - Round Style is a stepped rectangle-panel approximation, not a true cylinder. Render-only stages do not change CAD geometry or material assignments. No FHD, 4K, MP4 or APNG in the supported new-run UI.
-- English, Japanese and Simplified Chinese builds localize the same form and plugin messages. Select the language at build time. SolidCraft 0.55.0 does not expose its selected language to plugins. Host and library diagnostics retain their original wording.
+- The form and plugin messages use English. Japanese documentation is available.
 
 ## Build from source (Windows PowerShell 5.1)
 
@@ -52,9 +62,9 @@ Install Rust/Cargo, rustup, wasm-tools and SolidCraft CLI **0.55.0**, then run:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-The script downloads the pinned SDK WIT, builds the component, validates it, runs the official CLI package check and creates `studio-showcase-0.2.2.zip`. A local SDK checkout can be specified with `-SolidCraftSource`. Keep the supplied Cargo.lock when rebuilding; verify the exact ZIP as described in `PUBLISH.md`. Do not upload this source archive as the install asset.
+The script downloads the pinned SDK WIT, builds the component, validates it, runs the official CLI package check and creates `studio-showcase-0.3.0.zip`. A local SDK checkout can be specified with `-SolidCraftSource`. Keep the supplied Cargo.lock when rebuilding; verify the exact ZIP as described in `PUBLISH.md`. Do not upload this source archive as the install asset.
 
-The default build is English. Append `-UiLanguage ja` for Japanese or `-UiLanguage zh-CN` for Simplified Chinese. Localized install ZIPs have the same required filename and are written under `localized/ja/` or `localized/zh-CN/`. Install one build at a time. To switch language, replace the installed build in Preferences → Plugins and review its permissions. To uninstall, use the plugin’s Remove action in the same screen. Export folders are separate from the plugin installation.
+To uninstall, use Remove in Preferences → Plugins. Export folders are separate from the plugin installation.
 
 ## License
 

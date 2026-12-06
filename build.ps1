@@ -1,7 +1,4 @@
-param(
-    [string]$SolidCraftSource = '',
-    [ValidateSet('en', 'ja', 'zh-CN')][string]$UiLanguage = 'en'
-)
+param([string]$SolidCraftSource = '')
 $ErrorActionPreference = 'Stop'
 function Check-Native([string]$step) { if ($LASTEXITCODE -ne 0) { throw "$step failed ($LASTEXITCODE)" } }
 $root = $PSScriptRoot
@@ -43,47 +40,33 @@ world command-plugin {
 '@
 $wit = ((@($pkg.Value) + @($interfaces) + @($world)) -join "`n`n") -replace '(?<=\bseries)-(?=[1-8]\b)', ''
 [IO.File]::WriteAllText((Join-Path $witDir 'plugin.wit'), $wit, (New-Object System.Text.UTF8Encoding($false)))
-$packageParent = if ($UiLanguage -eq 'en') { $root } else { Join-Path $root "localized/$UiLanguage" }
-$package = Join-Path $packageParent 'studio-showcase'
-if ($UiLanguage -ne 'en') {
-    New-Item -ItemType Directory -Force -Path $package | Out-Null
-    $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'studio-showcase/plugin.json') | ConvertFrom-Json
-    $catalog = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'locales/manifest.json') | ConvertFrom-Json
-    function Translate-ManifestNode($node) {
-        if ($node -is [PSCustomObject]) {
-            foreach ($property in $node.PSObject.Properties) {
-                if ($property.Name -in @('title', 'description') -and $property.Value -is [string]) {
-                    $translation = $catalog.PSObject.Properties[$property.Value]
-                    if ($null -eq $translation -or [string]::IsNullOrWhiteSpace($translation.Value.$UiLanguage)) {
-                        throw "Missing $UiLanguage translation: $($property.Value)"
-                    }
-                    $property.Value = $translation.Value.$UiLanguage
-                } else {
-                    Translate-ManifestNode $property.Value
-                }
-            }
-        } elseif ($node -is [array]) {
-            foreach ($item in $node) { Translate-ManifestNode $item }
-        }
-    }
-    Translate-ManifestNode $manifest
-    [IO.File]::WriteAllText((Join-Path $package 'plugin.json'), ($manifest | ConvertTo-Json -Depth 100 -Compress), (New-Object System.Text.UTF8Encoding($false)))
-}
-$previousLanguage = $env:STUDIO_SHOWCASE_UI_LANGUAGE
+$package = Join-Path $root 'studio-showcase'
 Push-Location $root
 try {
-    $env:STUDIO_SHOWCASE_UI_LANGUAGE = $UiLanguage
     & rustup target add wasm32-unknown-unknown; Check-Native 'rustup target add'
-    if (!(Test-Path 'Cargo.lock')) { & cargo generate-lockfile; Check-Native 'cargo generate-lockfile' }
+    $metadata = & cargo metadata --no-deps --locked --format-version 1; Check-Native 'cargo metadata'
+    $manifest = Get-Content -Raw -Encoding UTF8 'studio-showcase/plugin.json' | ConvertFrom-Json
+    $workshop = Get-Content -Raw -Encoding UTF8 'solidcraft-workshop.json' | ConvertFrom-Json
+    $version = ($metadata | ConvertFrom-Json).packages[0].version
+    $zip = "studio-showcase-$version.zip"
+    $workshopPackages = @($workshop.files | Where-Object { $_.role -eq 'package' })
+    if ($manifest.version -ne $version -or $workshop.version -ne $version -or $workshopPackages.Count -ne 1 -or $workshopPackages[0].asset -ne $zip) {
+        throw 'Cargo, plugin manifest, Workshop version and package asset must agree.'
+    }
     & cargo build --locked --release --target wasm32-unknown-unknown; Check-Native 'cargo build'
     $core = 'target/wasm32-unknown-unknown/release/solidcraft_studio_showcase.wasm'
     # Match the official SDK world; wit-bindgen has already embedded component metadata.
     $component = Join-Path $package 'studio-showcase.wasm'
     & wasm-tools component new $core -o $component; Check-Native 'component new'
     & wasm-tools validate $component; Check-Native 'validate'
-    & solidcraft-cli --plugin-limits 'plugin-limits.json' plugin check $package --json; Check-Native 'plugin check'
-    & (Join-Path $root 'repack.ps1') -ProjectRoot $packageParent
+    & (Join-Path $root 'repack.ps1') -ProjectRoot $root
+    & solidcraft-cli --plugin-limits 'plugin-limits.json' plugin check $zip --json; Check-Native 'plugin check'
+    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    $rustTool = & rustc --version; Check-Native 'rustc version'
+    $wasmTool = & wasm-tools --version; Check-Native 'wasm-tools version'
+    $cliTool = & solidcraft-cli --version; Check-Native 'CLI version'
+    @($rustTool, $wasmTool, $cliTool, "SHA-256  $hash  $zip") | Set-Content -Encoding ASCII 'release-receipt.txt'
+    Write-Host "SHA-256: $hash"
 } finally {
-    $env:STUDIO_SHOWCASE_UI_LANGUAGE = $previousLanguage
     Pop-Location
 }

@@ -1,50 +1,36 @@
-# Studio Showcase 公開前チェック / Release checklist
+# Studio Showcase v0.3.0 公開前チェック
 
-Status: **not published**. Development build is v0.2.2. The planned public version is v0.3.0, subject to final validation and approval. The version uses a numeric tag because Workshop requires a stable semantic version.
+対象ホストは SolidCraft desktop 0.55.0。現在の正式版候補は英語UIの1パッケージです。公開済みのv0.2.2は [GitHubのプレリリース](https://github.com/satoshimiyagawa/solidcraft-studio-showcase/releases/tag/v0.2.2) から取得できます。
 
-## v0.2.2 残作業
+## 確認済み
 
-| 区分 | 完了 | 残作業 |
-|---|---|---|
-| P1 | 3言語のビルド、主要メッセージ・ログの整理、未使用フィールド確認、38件のRustテストと6本のPythonチェック | 最終コードレビュー、性能・メモリの計測、異常終了・キャンセル時の確認、依存ライセンスとMIT権利者の確認、4モードのデスクトップ回帰 |
-| P2 | 統合UI・言語別ビルド・既知の制限を日英READMEに反映 | アイコン、カバー、紹介GIF、スクリーンショット、デスクトップでのインストール・アンインストール確認 |
-| P3 | v0.2.2の言語別ZIPと公式CLI検証 | v0.3.0の確定、正式ビルドと配布ZIP、GitHubリポジトリとRelease、Workshop登録、公開後のインストール・動作確認 |
+- [x] Cargo、プラグイン、WorkshopのバージョンとZIP名を一致させる。
+- [x] 公式SDKの v0.55.0 を使用。WASMとライセンス通知を同梱したZIPを SolidCraft CLI 0.55.0 で検査し、SHA-256を出力する。
+- [x] Rust 42件、既存Python参照チェック6本。v0.2.2の互換判定、復旧時の同名ファイル回避、GIFの48フレーム・24 FPS、破損PNGのファイル名表示を含む。
+- [x] 英語UIで起動ボタン1個・フォーム1枚・4モードを維持する。日英の使い方を更新済み。
 
-0.55.0のCLIでは3言語のZIPを検証し、日本語の再開と簡体中文のGIF再生成で、チェックポイント欠落時の表示を確認済み。Animation／Still imageはレンダリングの事前確認まで到達し、CLIに画像ホストがないため出力できなかった。出力、旧チェックポイントからの再開、統合フォームの見た目はデスクトップ版で確認する。
+## デスクトップで確認
 
-## 1. Source and license
+ユーザーからv0.3.0実機検証完了の報告あり。各ケースのログはこの公開準備作業では独立検証していない。以下は検証条件の記録。
 
-- [ ] Confirm the repository owner and final copyright notice in LICENSE (provisional: Studio Showcase contributors). Existing Cargo metadata specified MIT. No license decision for another project is assumed here.
-- [ ] Confirm rights to distribute the SDK-derived WIT and dependencies. Commit the supplied Cargo.lock; review resolved direct and transitive licenses and include all required notices with the distributed binary. Do not publish if attribution is incomplete.
-- [ ] Confirm no customer models, machine-specific paths, output logs, credentials or secrets in the repository. Commit source, README files, LICENSE, CHANGELOG, Workshop manifest and any cover before tagging. Generated output folders and installation ZIPs are ignored. Review the staged diff.
+| 項目 | 合格条件 |
+|---|---|
+| 新規／更新／削除 | 確認済みZIPを SolidCraft 0.55.0 に新規インストールし、v0.2.2から上書き更新できる。削除後も生成済みファイルを保持する。 |
+| Animation | 通常CAD・メッシュ・中規模アセンブリでHD PNGを出力。48フレーム・24 FPSのケースで全48枚、GIFの再生時間約2秒、容量1 MiB以内を確認する。 |
+| Still image | CPUの既定設定とGPUの試験機能で1280×720のPNGを確認する。GPUが上限に達した場合に代替設定の案内が読める。 |
+| Resume | v0.2.2からの更新を含め、通常の一時停止と、チェックポイント保存後の強制停止を個別に検証。フレーム番号の欠番や再生時の重複がなく、元ファイルの上書きがない。 |
+| Rebuild GIF | 保存済みのPNGから元GIFと別名で再生成する。欠落・破損・容量超過で該当ファイルが分かる。復旧名のフレームを使う。 |
+| セーフティと負荷 | キャンセル、出力先権限の拒否、出力失敗を確認する。CADデータとグローバル設定への影響、前処理・PNG生成・GIF生成の時間、ピークメモリを記録する。 |
+| UI | 英語で4モード・Advancedの表示が切り替わり、文字切れがなく、PNGのみのときにGIF設定が隠れる。 |
 
-## 2. Build and verification (Windows PowerShell 5.1)
+CLIに画像ホストがないため、CADモデルを使った出力と強制停止の回帰はデスクトップで確認する。SDKではプラグインの失敗時に一時保存されたチェックポイントが公開されない場合がある。初回バッチのチェックポイントが残らない実行では新しい実行フォルダーから開始する。
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-solidcraft-cli --plugin-limits .\plugin-limits.json plugin check .\studio-showcase-0.2.2.zip --json
-Get-FileHash .\studio-showcase-0.2.2.zip -Algorithm SHA256
-```
+## 公開物と承認
 
-- [ ] Both build and archive check succeed; record Rust, wasm-tools and CLI versions and SHA256. Install the exact checked archive on SolidCraft 0.55.0. Confirm per-package permission approval with a dedicated exports folder. Check actual release ZIP after adding any required notices.
-- [ ] Test 0.56.0 separately before advertising compatibility with that version; retain 0.55.0 as the minimum only if validated.
-- [ ] Smoke tests: 24 frames / 8 FPS / Hero Spin + Neutral; 48 frames / 16 FPS; 48 frames / 24 FPS / Tilt Spin + Neon Pulse. Confirm PNG dimensions, complete frame count and GIF playback (actual GIF dimensions may vary). Verify all motion and color choices, stages, a mesh and a medium assembly.
-- [ ] Resume normally paused v0.2.1 and v0.1.7 runs; verify no repeated/skipped frame and same recipe. Test rebuild with Color and Resolution. Check warnings for incomplete GIF encoding, large PNG and cancellation. Confirm original model unchanged and no global preference changes.
-- [ ] Record test results in release notes. The included Python checks only validate independent reference calculations and metadata, not compiled Rust or the host.
+- [ ] MITの権利者表記 `Studio Showcase contributors` を確定する。バンドルされた通知は依存ライブラリとSDKの対応を確認済みのv0.2.2配布物から引き継ぎ、Cargo.lockの依存関係は同一。依存関係を更新する場合は通知も更新して検査する。
+- [x] 英語の紹介イメージ `docs/cover.png`、実際の `docs/showcase.gif` と `docs/screenshot.webp` を追加し、Workshopマニフェストへ登録。カバーのUIはイメージ。
+- [ ] 公開前に提供画像内のモデル・ファイル名・ロゴ等の公開可否を確認する。専用プラグインアイコンは任意の改善として保留（検証済みWASM/マニフェストは変更しない）。
+- [ ] 確認済みのソースと配布ZIPを `satoshimiyagawa/solidcraft-studio-showcase` の正式タグ `v0.3.0` に対応付ける。承認後に正式リリースし、公開ファイルのSHA-256を照合する。
+- [ ] Workshopで登録チェックを実行し、登録とインストールを確認する。Workshopマニフェストの `package` は英語の `studio-showcase-0.3.0.zip` 1点。
 
-- [ ] Verify the Japanese and Simplified Chinese forms in the desktop app, including field text, font rendering and language replacement.
-- [ ] Confirm exactly one entry and correct conditional fields for all four modes; Advanced settings off/on; GPU only in Still image; PNG-only hides GIF settings. Test Resume and Rebuild using the unified form.
-
-## 3. GitHub
-
-Suggested repository name: `solidcraft-studio-showcase`. Owner is not yet specified; no remote repository was created by this preparation. Create a public repository and push the contents of this source directory at its root (not the enclosing directory). Optionally add `updates.github` with the exact owner/repo after confirming it and validating the resulting package. Never invent the owner or add it after building the binary without rebuilding/checking.
-
-After confirming the above, tag the tested release commit `v0.3.0` and create a stable GitHub release (not prerelease). Attach the selected public language build as `studio-showcase-0.3.0.zip`. Decide how to distribute additional language builds before publishing. GitHub's automatically generated source archives are separate. Confirm the listed digest and test Install from URL.
-
-## 4. Workshop
-
-- [ ] Add a rights-cleared actual output/cover image (recommended 1200×900 or larger, 4:3) at `docs/cover.png`. Add `{ "path": "docs/cover.png", "role": "image" }` to `files` in `solidcraft-workshop.json` **before tagging**. No image entry has been added until the real image exists; Workshop permits a plugin without an image but it has no cover. The cover is optional for technical listing, recommended for release.
-- [ ] Confirm the root `solidcraft-workshop.json` version, licence, permissions and release asset match the package. On https://workshop.solidcraft.io/publish sign in as the repository owner/admin, choose List from GitHub, enter owner/repo and use Check repository. Only list after checks pass.
-- [ ] Verify the listing, cover, installation and actual output examples.
-
-Official references: https://github.com/tangency-labs/workshop-docs/blob/main/docs/manifest.md and https://docs.solidcraft.io/dev/plugins.html .
+[SolidCraft公式プラグインガイド](https://docs.solidcraft.io/dev/plugins.html) · [Workshopのマニフェスト仕様](https://github.com/tangency-labs/workshop-docs/blob/main/docs/manifest.md)

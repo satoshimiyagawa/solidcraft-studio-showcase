@@ -4,7 +4,7 @@ from pathlib import Path
 from itertools import product
 root = Path(__file__).resolve().parents[1]
 m = json.loads((root/'studio-showcase/plugin.json').read_text(encoding='utf-8'))
-assert m['version'] == '0.2.2'
+assert m['version'] == '0.3.0'
 entries = m['runtime']['entries']
 assert len(entries) == 1 and entries[0]['name'] == 'render-showcase' and entries[0]['job']
 s = entries[0]['input_schema']

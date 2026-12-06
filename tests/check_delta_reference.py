@@ -39,7 +39,7 @@ def main():
     # A no-change frame still gets a nonzero region for its playback delay.
     assert rect(bytes(100),bytes(100),10,10,1)==(0,0,1,1)
     m=json.loads((Path(__file__).parent.parent/'studio-showcase/plugin.json').read_text(encoding='utf-8'))
-    assert m['version']=='0.2.2'
+    assert m['version']=='0.3.0'
     e=next(e for e in m['runtime']['entries'] if e['name']=='render-showcase')
     assert e['input_schema']['properties']['frames']['maximum']==48
     assert e['input_schema']['properties']['frames']['default']==24

@@ -22,7 +22,7 @@ for last_fuel in [0,10_000_000_000,100_000_000_000,1_000_000_000_000]:
         f=50_000_000_000+last_fuel*3//2;t=15_000+last_time*3//2
         ok=lambda fuel,time: fuel>f and time>t
         assert ok(f+1,t+1) and not ok(f,t+1) and not ok(f+1,t)
-m=json.loads((root/'studio-showcase/plugin.json').read_text(encoding='utf-8'));assert m['version']=='0.2.2'
+m=json.loads((root/'studio-showcase/plugin.json').read_text(encoding='utf-8'));assert m['version']=='0.3.0'
 e={x['name']:x['input_schema']['properties'] for x in m['runtime']['entries']}
 assert e['render-showcase']['frames']['maximum']==48 and e['render-showcase']['fps']['maximum']==24
 assert {x['const'] for x in e['render-showcase']['output']['oneOf']}=={'png','png_gif'}

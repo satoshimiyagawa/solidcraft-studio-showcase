@@ -1,7 +1,7 @@
 {
   "id": "studio-showcase",
   "name": "Studio Showcase",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "min_host_version": "0.55.0",
   "description": "HD model showcase with six looping motions, independent light colors, render-only stages, and up to 48-frame adaptive GIF output.",
   "capabilities": [

@@ -29,7 +29,7 @@ for n in range(4,49):
    for a,b in [((.35,.75,1),(1,.32,.65)),((1,.24,.58),(.18,.72,1)),((1,.62,.35),(.42,.72,1))]:
     c=[x+(y-x)*t for x,y in zip(a,b)];assert all(0<=v<=1 for v in c);colors+=1
 root=Path(__file__).resolve().parents[1];m=json.loads((root/'studio-showcase/plugin.json').read_text(encoding='utf-8'));e={x['name']:x['input_schema']['properties'] for x in m['runtime']['entries']}
-assert m['version']=='0.2.2'
+assert m['version']=='0.3.0'
 assert len(e['render-showcase']['performance']['oneOf'])==6
 assert {x['const'] for x in e['render-showcase']['lighting_color']['oneOf']}=={'neutral','warm','cool','neon_pulse','warm_cool','red_blue','purple_gold'}
 assert e['render-showcase']['lighting_color']['default']=='neutral'

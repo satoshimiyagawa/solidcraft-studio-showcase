@@ -26,7 +26,7 @@ for sx,sy,sz in [(0.001,0.001,0.001),(80,50,22),(100,100,30),(0,1,100),(100000,1
    j=max(0,min(5,int((y+r)/dy)))
    assert abs(y)<=r and abs(x)<=widths[j]+1e-9
 m=json.loads((root/'studio-showcase/plugin.json').read_text(encoding='utf-8'));e={x['name']:x['input_schema']['properties'] for x in m['runtime']['entries']}
-assert m['version']=='0.2.2' and len(e['render-showcase']['performance']['oneOf'])==6
+assert m['version']=='0.3.0' and len(e['render-showcase']['performance']['oneOf'])==6
 assert len(e['render-showcase']['stage']['oneOf'])==6 and e['render-showcase']['frames']['maximum']==48
 assert 'PREVIOUS_HIGH_FRAME_VERSION' in (root/'src/lib.rs').read_text(encoding='utf-8')
 print(f'PASS: {count} pose samples, 7200 footprint samples, stage panel bounds and manifest')

@@ -1,6 +1,8 @@
 //! Streaming GIF. Full-resolution PNGs remain the masters.
 use std::{borrow::Cow,cell::Cell,io::{self,Cursor,Write}};
-use super::{cancel_check,gif_budget_ok,FILE_LIMIT};
+use super::FILE_LIMIT;
+#[cfg(not(test))]
+use super::{cancel_check,gif_budget_ok};
 
 pub(super) fn quality_edge(q:&str)->Option<u32>{match q{"compact"=>Some(480),"standard"=>Some(640),"high"=>Some(960),"maximum"=>Some(1280),_=>None}}
 fn dims(w:u32,h:u32,edge:u32)->(u16,u16){let m=w.max(h);if m<=edge{(w as u16,h as u16)}else{(((w*edge)/m).max(1)as u16,((h*edge)/m).max(1)as u16)}}
@@ -116,7 +118,11 @@ impl Write for Capped<'_>{
     fn write(&mut self,b:&[u8])->io::Result<usize>{if b.len()>FILE_LIMIT-self.bytes.len(){self.overflow.set(true);return Err(io::Error::new(io::ErrorKind::Other,"animation exceeds SDK write limit"));}self.bytes.extend_from_slice(b);Ok(b.len())}
     fn flush(&mut self)->io::Result<()>{Ok(())}
 }
+#[cfg(not(test))]
 fn guard()->Result<bool,String>{cancel_check().map_err(|_|"Cancelled".to_owned())?;Ok(gif_budget_ok())}
+
+#[cfg(test)]
+fn guard() -> Result<bool, String> { Ok(true) }
 pub(super) fn valid_priority(p:&str)->bool{matches!(p,"balanced"|"resolution"|"color"|"compact")}
 // Table size includes the reserved transparent delta index. All opaque pixels
 // use indices below that index. Preserve all playback frames at every attempt.
@@ -148,16 +154,19 @@ fn attempt_plan(edge:u32,priority:&str,prefer_dither:bool,n:usize)->Vec<(u32,usi
 }
 #[derive(Debug)]
 pub(super) struct Encoded{pub bytes:Vec<u8>,pub w:u16,pub h:u16,pub attempts:u32,pub dither:bool,pub delta_pixels:u64,pub mode:&'static str,pub palette_sample_frames:usize,pub palette_table_size:usize,pub tolerance:u8,pub held_pixels:u64}
-pub(super) fn encode<F>(n:usize,width:u32,height:u32,fps:u32,quality:&str,priority:&str,mut load:F)->Result<Option<Encoded>,String>
-where F:FnMut(usize)->Result<Vec<u8>,String>{
+pub(super) fn encode<'a, F, N>(n:usize,width:u32,height:u32,fps:u32,quality:&str,priority:&str,mut load:F,name:N)->Result<Option<Encoded>,String>
+where F:FnMut(usize)->Result<Vec<u8>,String>, N:Fn(usize)->&'a str{
     let edge=quality_edge(quality).ok_or("Unknown animation quality")?;
     if !valid_priority(priority){return Err("Unknown GIF priority".into());}
     if n==0||!(1..=30).contains(&fps){return Err("Invalid animation inputs".into());}
     let prefer_dither=matches!(quality,"high"|"maximum");
     let sample_count=n.min(24);
     let mut hist=vec![Stat::default();BINS];
+    let mut load_image = |i, limit| {
+        decode(&load(i)?, width, height, limit).map_err(|error| format!("{}: {error}", name(i)))
+    };
     // Evenly sample the complete loop for long sequences; all frames are encoded.
-    for j in 0..sample_count{let i=j*n/sample_count;if !guard()?{return Ok(None);}let f=decode(&load(i)?,width,height,320)?;
+    for j in 0..sample_count{let i=j*n/sample_count;if !guard()?{return Ok(None);}let f=load_image(i,320)?;
         for c in f.rgb.chunks_exact(3){let b=&mut hist[bin(c)];b.n+=1;for k in 0..3{b.s[k]+=u64::from(c[k]);}}}
     let mut palettes=std::collections::BTreeMap::<usize,(Vec<u8>,Vec<[u8;4]>)>::new();
     let attempts=attempt_plan(edge.min(width.max(height)),priority,prefer_dither,n);
@@ -170,7 +179,7 @@ where F:FnMut(usize)->Result<Vec<u8>,String>{
                 let mut enc=gif::Encoder::new(&mut out,w,h,p).map_err(|e|e.to_string())?;
                 enc.set_repeat(gif::Repeat::Infinite).map_err(|e|e.to_string())?;
                 let mut previous=Vec::new();
-                for i in 0..n{if !guard()?{return Ok(false);}let f=decode(&load(i)?,width,height,e)?;
+                for i in 0..n{if !guard()?{return Ok(false);}let f=load_image(i,e)?;
                     let mut current=indexed(&f,p,lut,dither);
                     held_pixels+=hold_nearby(&previous,&mut current,p,tolerance);
                     let rect=changed_rect(&previous,&current,w,h,1);
@@ -187,6 +196,38 @@ where F:FnMut(usize)->Result<Vec<u8>,String>{
     Err("GIF exceeds SDK 1 MiB write limit; PNG sequence retained".into())
 }
 #[cfg(test)] mod tests{use super::*;
+    #[test]
+    fn encodes_all_48_pngs_at_24_fps() {
+        let mut pngs = Vec::new();
+        for index in 0..48 {
+            let mut bytes = Vec::new();
+            {
+                let mut encoder = png::Encoder::new(&mut bytes, 64, 64);
+                encoder.set_color(png::ColorType::Rgb);
+                let rgb = [index * 4, 255 - index * 4, 100].repeat(64 * 64);
+                let mut writer = encoder.write_header().unwrap();
+                writer.write_image_data(&rgb).unwrap();
+            }
+            pngs.push(bytes);
+        }
+        let encoded = encode(48, 64, 64, 24, "high", "balanced", |index| Ok(pngs[index].clone()), |_| "frame.png").unwrap().unwrap();
+        assert!(encoded.bytes.len() <= FILE_LIMIT);
+        let mut decoder = gif::DecodeOptions::new().read_info(Cursor::new(encoded.bytes)).unwrap();
+        let mut count = 0;
+        let mut duration = 0;
+        while let Some(frame) = decoder.read_next_frame().unwrap() {
+            count += 1;
+            duration += frame.delay;
+        }
+        assert_eq!((count, duration), (48, 200));
+    }
+
+    #[test]
+    fn reports_the_filename_of_invalid_png() {
+        let result = encode(2, 64, 64, 24, "high", "balanced", |_| Ok(vec![1, 2]), |_| "frame_0000_recovered_1.png");
+        let reason = result.unwrap_err();
+        assert!(reason.starts_with("frame_0000_recovered_1.png: PNG header:"), "{reason}");
+    }
     #[test]fn timing_and_sizes(){assert_eq!((0..24).map(|i|delay(i,12)as u32).sum::<u32>(),200);assert_eq!(dims(1280,720,960),(960,540));}
     #[test]fn adaptive_palette(){let mut h=vec![Stat::default();BINS];for c in [[10,20,30],[200,210,220]]{let b=&mut h[bin(&c)];b.n=1;b.s=c.map(u64::from);}let p=palette(&h,256);assert_eq!(p.len(),768);assert!(p.chunks_exact(3).any(|x|x==[10,20,30]));assert!(p.chunks_exact(3).any(|x|x==[200,210,220]));}
     #[test]fn exact_delta(){let a=vec![1;12];let mut b=a.clone();b[5]=7;b[6]=8;let r=changed_rect(&a,&b,4,3,1);assert_eq!(r,Rect{x:1,y:1,w:2,h:1});assert_eq!(gif_delta(&a,&b,4,r,255),vec![7,8]);assert_eq!(changed_rect(&a,&a,4,3,1),Rect{x:0,y:0,w:1,h:1});assert_eq!(gif_delta(&a,&a,4,Rect{x:0,y:0,w:1,h:1},255),vec![255]);}

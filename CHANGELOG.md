@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (release candidate)
+- Ship one English plugin build and retain the English and Japanese guides.
+- Keep v0.2.2 checkpoints resumable. Resume re-renders unrecorded frames without replacing existing exports.
+- Report GIF failures in the completion message and identify missing, invalid, or oversized PNG inputs.
+- Bundle the license and dependency notices and validate the install ZIP in the build script.
+
 ## 0.2.2 (development build)
 - Build the same unified form in English, Japanese or Simplified Chinese.
 - Localize plugin validation and progress, clarify errors and reduce per-frame log noise.

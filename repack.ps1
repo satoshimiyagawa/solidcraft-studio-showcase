@@ -7,9 +7,26 @@ $package = Join-Path $root 'studio-showcase'
 $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $package 'plugin.json') | ConvertFrom-Json
 $zip = Join-Path $root "studio-showcase-$($manifest.version).zip"
 $temp = "$zip.$([Guid]::NewGuid().ToString('N')).tmp"
-$names = @('plugin.json','studio-showcase.wasm')
+$noticeRoot = Join-Path $root 'third-party'
+$lockFile = Join-Path $root 'Cargo.lock'
+$expected = (Get-Content -Raw -LiteralPath (Join-Path $noticeRoot 'Cargo.lock.sha256')).Trim()
+$lockBytes = [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($lockFile) -replace "`r`n", "`n"))
+$sha = [Security.Cryptography.SHA256]::Create()
+try { $actual = [BitConverter]::ToString($sha.ComputeHash($lockBytes)).Replace('-', '') }
+finally { $sha.Dispose() }
+if ($actual -ne $expected) { throw 'Cargo.lock changed. Refresh the dependency notices before packaging.' }
+$files = [ordered]@{
+    'plugin.json' = Join-Path $package 'plugin.json'
+    'studio-showcase.wasm' = Join-Path $package 'studio-showcase.wasm'
+    'LICENSE' = Join-Path $root 'LICENSE'
+}
+foreach ($notice in (Get-ChildItem -LiteralPath $noticeRoot -Recurse -File | Sort-Object FullName)) {
+    $entry = $notice.FullName.Substring($root.Length + 1).Replace('\', '/')
+    $files.Add($entry, $notice.FullName)
+}
+$names = $files.Keys
 foreach ($name in $names) {
-    $path = Join-Path $package $name
+    $path = $files[$name]
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing build output: $path. Run build.ps1 first." }
 }
 try {
@@ -17,7 +34,7 @@ try {
     try {
         foreach ($name in $names) {
             $entryName = 'studio-showcase/' + $name
-            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $package $name), $entryName, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $files[$name], $entryName, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
         }
     } finally { $archive.Dispose() }
     $check = [IO.Compression.ZipFile]::OpenRead($temp)
@@ -28,7 +45,7 @@ try {
         }
         foreach ($name in $names) {
             $entry = $check.GetEntry('studio-showcase/' + $name)
-            if ($null -eq $entry -or $entry.Length -ne (Get-Item -LiteralPath (Join-Path $package $name)).Length) { throw "ZIP verification failed: $name" }
+            if ($null -eq $entry -or $entry.Length -ne (Get-Item -LiteralPath $files[$name]).Length) { throw "ZIP verification failed: $name" }
         }
     } finally { $check.Dispose() }
     if ([IO.File]::Exists($zip)) {
@@ -38,7 +55,6 @@ try {
     } else {
         [IO.File]::Move($temp, $zip)
     }
-    Write-Host 'Verified ZIP entries:'
-    foreach ($name in $names) { Write-Host "  studio-showcase/$name" }
+    Write-Host "Verified $($names.Count) ZIP entries, including the license and third-party notices."
     Write-Host "Install package: $zip"
 } finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
