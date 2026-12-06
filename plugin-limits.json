@@ -1,0 +1,6 @@
+{
+  "max_fuel": 5000000000000,
+  "max_memory_mib": 128,
+  "max_host_calls": 256,
+  "max_deadline_ms": 30000
+}
