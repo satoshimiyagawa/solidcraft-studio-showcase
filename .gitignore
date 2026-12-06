@@ -1,0 +1,11 @@
+/target/
+/wit/plugin.wit
+/studio-showcase/*.wasm
+/*-install.zip
+
+/wit/deps/
+
+/studio-showcase-*.zip
+/showcase_*/
+/release-receipt.txt
+/localized/
